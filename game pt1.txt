@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Vocabulary Challenge - Practice Test 1</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4e73df;
+            --success: #1cc88a;
+            --danger: #e74a3b;
+            --warning: #f6c23e;
+            --bg: #f8f9fc;
+            --text: #5a5c69;
+        }
+
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .stats-container {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 10px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            border-bottom: 4px solid var(--primary);
+        }
+
+        #timer.warning { color: var(--danger); animation: shake 0.5s infinite; }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+            max-width: 1000px;
+            width: 100%;
+        }
+
+        .card {
+            background: white;
+            border: 2px solid #e3e6f0;
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 60px;
+            font-weight: 600;
+            user-select: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .card:hover { transform: translateY(-3px); border-color: var(--primary); }
+        .card.selected { background-color: var(--primary); color: white; border-color: var(--primary); }
+        .card.correct { background-color: var(--success); color: white; border-color: var(--success); cursor: default; transform: scale(0.95); opacity: 0.7; }
+        .card.wrong { background-color: var(--danger); color: white; border-color: var(--danger); }
+
+        .modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🎓 English Matching Challenge</h1>
+        <p>Ghép cặp từ vựng/cấu trúc với nghĩa tiếng Việt tương ứng</p>
+    </div>
+
+    <div class="stats-container">
+        <div class="stat-box">Score: <span id="score">0</span></div>
+        <div class="stat-box">Time: <span id="timer">120</span>s</div>
+    </div>
+
+    <div class="game-grid" id="gameGrid"></div>
+
+    <div class="modal" id="resultModal">
+        <div class="modal-content">
+            <h2 id="resultTitle">Hết giờ!</h2>
+            <p>Điểm số của bạn: <span id="finalScore">0</span></p>
+            <button class="btn" onclick="startGame()">Chơi lại</button>
+        </div>
+    </div>
+
+    <script>
+        // Dữ liệu từ vựng & cấu trúc dựa trên Practice Test 1 
+        const rawData = [
+            { en: "Personal development", vi: "Phát triển bản thân" },
+            { en: "Career orientation", vi: "Định hướng nghề nghiệp" },
+            { en: "Irrespective of", vi: "Bất kể/Không phân biệt" },
+            { en: "Heritage", vi: "Di sản" },
+            { en: "Liven up", vi: "Làm sống động hơn" },
+            { en: "Entrepreneur", vi: "Nhà khởi nghiệp" },
+            { en: "State-of-the-art", vi: "Hiện đại/Tối tân nhất" },
+            { en: "Go from strength to strength", vi: "Càng ngày càng thành công" },
+            { en: "Integrity", vi: "Sự toàn vẹn/chính trực" },
+            { en: "Shortage", vi: "Sự thiếu hụt" },
+            { en: "By participating in...", vi: "Bằng việc tham gia vào..." },
+            { en: "Including", vi: "Bao gồm (rút gọn V-ing)" },
+            { en: "Take action", vi: "Hành động" },
+            { en: "Artisan", vi: "Nghệ nhân" },
+            { en: "Plausible", vi: "Có vẻ hợp lý" }
+        ];
+
+        let score = 0;
+        let timeLeft = 120; // Đã đổi thành 120 giây
+        let timerId = null;
+        let selectedCards = [];
+        let matchedPairs = 0;
+
+        function startGame() {
+            score = 0;
+            timeLeft = 120; // Đã đổi thành 120 giây
+            matchedPairs = 0;
+            selectedCards = [];
+            document.getElementById('score').innerText = score;
+            document.getElementById('timer').innerText
